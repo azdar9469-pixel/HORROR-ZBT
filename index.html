@@ -1,0 +1,1312 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Психушка: Побег</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            margin: 0;
+            padding: 0;
+        }
+        body, html {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #050505;
+            font-family: 'Courier New', Courier, monospace;
+            color: #fff;
+        }
+        
+        /* Экраны игры */
+        .screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 10;
+            padding: 20px;
+            text-align: center;
+            transition: opacity 0.5s ease;
+        }
+        
+        .hidden {
+            display: none !important;
+            opacity: 0;
+        }
+
+        #menu-screen {
+            background: radial-gradient(circle, #1a0505 0%, #000000 100%);
+        }
+
+        h1 {
+            font-size: 2.5rem;
+            color: #8b0000;
+            margin-bottom: 20px;
+            text-shadow: 0 0 10px rgba(139, 0, 0, 0.7);
+            letter-spacing: 2px;
+        }
+
+        p.story {
+            font-size: 1rem;
+            line-height: 1.6;
+            max-width: 450px;
+            margin-bottom: 40px;
+            color: #bbb;
+        }
+
+        button {
+            background: #4a0000;
+            color: #fff;
+            border: 2px solid #8b0000;
+            padding: 15px 40px;
+            font-size: 1.2rem;
+            font-family: inherit;
+            cursor: pointer;
+            box-shadow: 0 0 15px rgba(139, 0, 0, 0.4);
+            border-radius: 5px;
+        }
+
+        button:active {
+            background: #8b0000;
+        }
+
+        /* Игровой интерфейс (HUD) */
+        #hud {
+            position: absolute;
+            top: env(safe-area-inset-top, 10px);
+            left: 0;
+            width: 100%;
+            padding: 15px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            z-index: 5;
+            pointer-events: none;
+        }
+
+        .hud-item {
+            background: rgba(0, 0, 0, 0.6);
+            padding: 8px 12px;
+            border-radius: 4px;
+            border: 1px solid #333;
+            font-size: 0.9rem;
+        }
+
+        .battery-container {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .battery-bar {
+            width: 60px;
+            height: 14px;
+            border: 1px solid #00ff00;
+            padding: 1px;
+        }
+
+        #battery-fill {
+            height: 100%;
+            width: 100%;
+            background-color: #00ff00;
+            transition: width 0.2s linear;
+        }
+
+        /* Игровой холст */
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* Виртуальный джойстик */
+        #joystick-zone {
+            position: absolute;
+            bottom: calc(40px + env(safe-area-inset-bottom, 0px));
+            left: 40px;
+            width: 120px;
+            height: 120px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 2px solid rgba(255, 255, 255, 0.2);
+            border-radius: 50%;
+            z-index: 5;
+            touch-action: none;
+        }
+
+        #joystick-stick {
+            position: absolute;
+            top: 35px;
+            left: 35px;
+            width: 50px;
+            height: 50px;
+            background: rgba(139, 0, 0, 0.6);
+            border: 2px solid #8b0000;
+            border-radius: 50%;
+            transition: transform 0.05s ease;
+        }
+
+        /* Экран Скримера / Поражения */
+        #gameover-screen {
+            background: #000;
+        }
+
+        #screamer {
+            width: 100%;
+            height: 100%;
+            position: absolute;
+            top: 0;
+            left: 0;
+            background: #000;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 11;
+        }
+
+        .scary-face {
+            width: 250px;
+            height: 250px;
+            background: #222;
+            border-radius: 50%;
+            position: relative;
+            box-shadow: 0 0 80px #ff0000;
+            animation: shake 0.1s infinite, flash 0.5s infinite;
+        }
+
+        .scary-face::before, .scary-face::after {
+            content: '';
+            position: absolute;
+            top: 70px;
+            width: 50px;
+            height: 70px;
+            background: #ff0000;
+            border-radius: 50%;
+            box-shadow: 0 0 20px #fff;
+        }
+        .scary-face::before { left: 45px; transform: rotate(-15deg); }
+        .scary-face::after { right: 45px; transform: rotate(15deg); }
+
+        .scary-mouth {
+            position: absolute;
+            bottom: 40px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 120px;
+            height: 60px;
+            background: #000;
+            border-radius: 0 0 60px 60px;
+            border: 4px solid #ff0000;
+            overflow: hidden;
+        }
+
+        @keyframes shake {
+            0% { transform: translate(2px, 1px) rotate(0deg); }
+            10% { transform: translate(-1px, -2px) rotate(-1deg); }
+            20% { transform: translate(-3px, 0px) rotate(1deg); }
+            30% { transform: translate(0px, 2px) rotate(0deg); }
+            40% { transform: translate(1px, -1px) rotate(1deg); }
+            50% { transform: translate(-1px, 2px) rotate(-1deg); }
+            60% { transform: translate(-3px, 1px) rotate(0deg); }
+            70% { transform: translate(2px, 1px) rotate(-1deg); }
+            80% { transform: translate(-1px, -1px) rotate(1deg); }
+            90% { transform: translate(2px, 2px) rotate(0deg); }
+            100% { transform: translate(1px, -2px) rotate(-1deg); }
+        }
+
+        @keyframes flash {
+            0%, 100% { background: #111; }
+            50% { background: #3a0000; }
+        }
+
+        .panic-tint {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: radial-gradient(circle, transparent 30%, rgba(139,0,0,0.4) 100%);
+            pointer-events: none;
+            z-index: 4;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+
+        #win-screen {
+            background: radial-gradient(circle, #051a05 0%, #000000 100%);
+        }
+        #win-screen h1 {
+            color: #00ff00;
+            text-shadow: 0 0 10px rgba(0, 255, 0, 0.7);
+        }
+    </style>
+</head>
+<body>
+
+    <div id="panic-overlay" class="panic-tint"></div>
+
+    <!-- Главное меню -->
+    <div id="menu-screen" class="screen">
+        <h1>ЗАБРОШЕННАЯ ПСИХУШКА</h1>
+        <p class="story">Я очнулся в темном коридоре закрытой лечебницы. Фонарик садится. Чтобы открыть главный выход, надо найти 5 золотых ключей. Остерегаясь того, что бродит во тьме...</p>
+        <button id="start-btn">ВОЙТИ ВО ТЬМУ</button>
+    </div>
+
+    <!-- Игровой HUD -->
+    <div id="hud" class="hidden">
+        <div class="hud-item">Ключи: <span id="keys-count">0</span> / 5</div>
+        <div class="hud-item battery-container">
+            <span>Свет:</span>
+            <div class="battery-bar"><div id="battery-fill"></div></div>
+        </div>
+    </div>
+
+    <!-- Виртуальный джойстик -->
+    <div id="joystick-zone" class="hidden">
+        <div id="joystick-stick"></div>
+    </div>
+
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- Экран Game Over и Скример -->
+    <div id="gameover-screen" class="screen hidden">
+        <div id="screamer" class="hidden">
+            <div class="scary-face"><div class="scary-mouth"></div></div>
+        </div>
+        <h1 style="z-index: 12; margin-top: 200px;">ВЫ ПОГИБЛИ</h1>
+        <p style="z-index: 12; color: #aaa; margin-bottom: 30px;">Тьма поглотила вас.</p>
+        <button id="restart-btn" style="z-index: 12;">ПОПРОБОВАТЬ СНОВА</button>
+    </div>
+
+    <!-- Экран Победы -->
+    <div id="win-screen" class="screen hidden">
+        <h1>ВЫ СБЕЖАЛИ!</h1>
+        <p class="story">Вы нашли все золотые ключи и вырвались на свободу. Кошмар позади... или нет?</p>
+        <button id="win-restart-btn">ИГРАТЬ СНОВА</button>
+    </div>
+
+<script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        const menuScreen = document.getElementById('menu-screen');
+        const gameoverScreen = document.getElementById('gameover-screen');
+        const winScreen = document.getElementById('win-screen');
+        const screamer = document.getElementById('screamer');
+        const hud = document.getElementById('hud');
+        const joystickZone = document.getElementById('joystick-zone');
+        const joystickStick = document.getElementById('joystick-stick');
+        const panicOverlay = document.getElementById('panic-overlay');
+        
+        const keysCountText = document.getElementById('keys-count');
+        const batteryFill = document.getElementById('battery-fill');
+
+        // Вспомогательный canvas для маски света
+        const maskCanvas = document.createElement('canvas');
+        const maskCtx = maskCanvas.getContext('2d');
+
+        // Экран заставки с иконкой n.png
+        const splashScreen = document.createElement('div');
+        splashScreen.id = 'splash-screen';
+        splashScreen.style.position = 'fixed';
+        splashScreen.style.top = '0';
+        splashScreen.style.left = '0';
+        splashScreen.style.width = '100vw';
+        splashScreen.style.height = '100vh';
+        splashScreen.style.backgroundColor = '#030305';
+        splashScreen.style.display = 'flex';
+        splashScreen.style.justifyContent = 'center';
+        splashScreen.style.alignItems = 'center';
+        splashScreen.style.zIndex = '10000';
+        splashScreen.style.transition = 'opacity 1s ease';
+
+        const splashImg = document.createElement('img');
+        splashImg.src = 'n.png';
+        splashImg.style.width = '120px';
+        splashImg.style.height = '120px';
+        splashImg.style.borderRadius = '24px'; 
+        splashImg.style.boxShadow = '0 0 25px rgba(255, 255, 255, 0.1)';
+        splashImg.style.objectFit = 'cover';
+        
+        splashImg.onerror = () => {
+            splashImg.style.display = 'none';
+            const fallbackLogo = document.createElement('div');
+            fallbackLogo.innerText = 'N';
+            fallbackLogo.style.width = '120px';
+            fallbackLogo.style.height = '120px';
+            fallbackLogo.style.borderRadius = '24px';
+            fallbackLogo.style.backgroundColor = '#111116';
+            fallbackLogo.style.border = '2px solid #333';
+            fallbackLogo.style.color = '#fff';
+            fallbackLogo.style.fontSize = '48px';
+            fallbackLogo.style.fontWeight = 'bold';
+            fallbackLogo.style.display = 'flex';
+            fallbackLogo.style.justifyContent = 'center';
+            fallbackLogo.style.alignItems = 'center';
+            splashScreen.appendChild(fallbackLogo);
+        };
+
+        splashScreen.appendChild(splashImg);
+        document.body.appendChild(splashScreen);
+
+        if (menuScreen) menuScreen.classList.add('hidden');
+
+        // Кнопка скрытности для мобильных устройств
+        const sneakBtn = document.createElement('button');
+        sneakBtn.id = 'sneak-btn';
+        sneakBtn.innerText = 'ИДТИ ТИХО';
+        sneakBtn.style.position = 'fixed';
+        sneakBtn.style.bottom = '30px';
+        sneakBtn.style.right = '30px';
+        sneakBtn.style.width = '90px';
+        sneakBtn.style.height = '90px';
+        sneakBtn.style.borderRadius = '50%';
+        sneakBtn.style.backgroundColor = 'rgba(40, 40, 50, 0.7)';
+        sneakBtn.style.color = '#fff';
+        sneakBtn.style.border = '2px solid #555';
+        sneakBtn.style.fontSize = '12px';
+        sneakBtn.style.fontWeight = 'bold';
+        sneakBtn.style.zIndex = '999';
+        sneakBtn.style.userSelect = 'none';
+        sneakBtn.classList.add('hidden');
+        document.body.appendChild(sneakBtn);
+
+        // Правый джойстик (для вращения обзора)
+        const lookZone = document.createElement('div');
+        lookZone.id = 'look-zone';
+        lookZone.style.position = 'fixed';
+        lookZone.style.bottom = '140px'; 
+        lookZone.style.right = '40px';
+        lookZone.style.width = '70px';
+        lookZone.style.height = '70px';
+        lookZone.style.borderRadius = '50%';
+        lookZone.style.backgroundColor = 'rgba(25, 25, 30, 0.5)';
+        lookZone.style.border = '2px solid #444';
+        lookZone.style.zIndex = '999';
+        lookZone.style.userSelect = 'none';
+        lookZone.classList.add('hidden');
+
+        const lookStick = document.createElement('div');
+        lookStick.style.width = '30px';
+        lookStick.style.height = '30px';
+        lookStick.style.borderRadius = '50%';
+        lookStick.style.backgroundColor = 'rgba(200, 200, 220, 0.7)';
+        lookStick.style.position = 'absolute';
+        lookStick.style.top = '18px';
+        lookStick.style.left = '18px';
+        lookStick.style.transition = 'transform 0.05s linear';
+        lookZone.appendChild(lookStick);
+        document.body.appendChild(lookZone);
+
+        const TILE_SIZE = 50; 
+        const map = [
+            [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+            [1,0,0,0,1,0,0,0,0,0,1,0,0,0,1],
+            [1,0,1,0,1,0,1,1,1,0,1,0,1,0,1],
+            [1,0,1,0,0,0,0,0,1,0,0,0,1,0,1],
+            [1,0,1,1,1,1,1,0,1,1,1,1,1,0,1],
+            [1,0,0,0,0,0,1,0,0,0,0,0,0,0,1],
+            [1,1,1,0,1,0,1,1,1,0,1,0,1,1,1],
+            ['E',0,0,0,1,0,0,0,0,0,1,0,0,0,1],
+            [1,1,1,0,1,1,1,0,1,1,1,0,1,1,1],
+            [1,0,0,0,0,0,1,0,1,0,0,0,0,0,1],
+            [1,0,1,1,1,0,1,0,1,0,1,1,1,0,1],
+            [1,0,1,0,0,0,0,0,0,0,0,0,1,0,1],
+            [1,0,1,0,1,1,1,1,1,1,1,0,1,0,1],
+            [1,0,0,0,1,0,0,0,0,0,1,0,0,0,1],
+            [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]
+        ];
+
+        const mapHeight = map.length;
+        const mapWidth = map[0].length;
+
+        let gameState = 'MENU'; 
+        let player = { 
+            x: 75, y: 75, radius: 12, angle: 0, 
+            speed: 2.2, normalSpeed: 2.2, sneakSpeed: 1.0,
+            keys: 0, battery: 100, isSneaking: false,
+            noiseRadius: 0, noiseWave: 0 
+        };
+
+        let keyboardDirs = { up: false, down: false, left: false, right: false };
+
+        let monster = { 
+            x: 675, y: 675, radius: 14, 
+            speed: 1.4, patrolSpeed: 1.4, chaseSpeed: 2.5,
+            targetX: 675, targetY: 675, state: 'PATROL',
+            hearingRadius: 220, path: [], lastPathUpdate: 0
+        };
+
+        let items = []; 
+        let shakeAmount = 0;
+        let joystick = { active: false, startX: 0, startY: 0, moveX: 0, moveY: 0, dirX: 0, dirY: 0, id: -1 };
+        let lookJoystick = { active: false, startX: 0, startY: 0, dirX: 0, dirY: 0, id: -1 };
+
+        // --- ДВИЖОК ЗВУКА (Web Audio API) ---
+        let audioCtx = null;
+        let ambientOsc = null;
+        let lastHeartbeat = 0;
+        let masterGain = null; 
+        let cachedStartBuffer = null; 
+
+        function preloadStartVoice() {
+            fetch('z.mp3')
+                .then(response => {
+                    if (!response.ok) throw new Error('Файл z.mp3 не найден');
+                    return response.arrayBuffer();
+                })
+                .then(arrayBuffer => {
+                    const tmpCtx = new (window.AudioContext || window.webkitAudioContext)();
+                    return tmpCtx.decodeAudioData(arrayBuffer);
+                })
+                .then(audioBuffer => {
+                    cachedStartBuffer = audioBuffer;
+                    console.log("Озвучка старта успешно загружена в кэш памяти.");
+                })
+                .catch(err => console.warn("Не удалось предзагрузить z.mp3:", err.message));
+        }
+        
+        preloadStartVoice();
+
+        function initAudio() {
+            if (audioCtx) return;
+            audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            
+            masterGain = audioCtx.createGain();
+            masterGain.gain.setValueAtTime(1, audioCtx.currentTime);
+            masterGain.connect(audioCtx.destination);
+            
+            ambientOsc = audioCtx.createOscillator();
+            let ambientGain = audioCtx.createGain();
+            
+            ambientOsc.type = 'sawtooth';
+            ambientOsc.frequency.setValueAtTime(45, audioCtx.currentTime); 
+            
+            let filter = audioCtx.createBiquadFilter();
+            filter.type = 'lowpass';
+            filter.frequency.setValueAtTime(100, audioCtx.currentTime);
+
+            ambientGain.gain.setValueAtTime(0.15, audioCtx.currentTime);
+
+            ambientOsc.connect(filter);
+            filter.connect(ambientGain);
+            
+            ambientGain.connect(masterGain);
+            ambientOsc.start();
+        }
+
+        function playStartVoice() {
+            if (cachedStartBuffer && audioCtx) {
+                let source = audioCtx.createBufferSource();
+                if(source) {
+                    source.buffer = cachedStartBuffer;
+                    source.connect(masterGain); 
+                    source.start(0);
+                    console.log("Озвучка интро запущена.");
+                }
+            }
+        }
+
+        function playHeartbeat(volume) {
+            if (!audioCtx || document.hidden || !masterGain) return; 
+            let osc = audioCtx.createOscillator();
+            let gain = audioCtx.createGain();
+            
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(55, audioCtx.currentTime);
+            osc.frequency.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.3);
+            
+            gain.gain.setValueAtTime(volume * 0.7, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.3);
+            
+            osc.connect(gain);
+            gain.connect(masterGain); 
+            osc.start();
+            osc.stop(audioCtx.currentTime + 0.3);
+        }
+
+        function playScreamerSound() {
+            if (!audioCtx || !masterGain) return;
+            for(let i = 0; i < 3; i++) {
+                let osc = audioCtx.createOscillator();
+                let gain = audioCtx.createGain();
+                osc.type = i === 0 ? 'sawtooth' : 'square';
+                osc.frequency.setValueAtTime(150 + Math.random() * 200, audioCtx.currentTime);
+                osc.frequency.linearRampToValueAtTime(50, audioCtx.currentTime + 1.2);
+                
+                gain.gain.setValueAtTime(0.4, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 1.2);
+                
+                osc.connect(gain);
+                gain.connect(masterGain); 
+                osc.start();
+                osc.stop(audioCtx.currentTime + 1.2);
+            }
+        }
+
+        function playItemSound() {
+            if (!audioCtx || !masterGain) return;
+            let osc = audioCtx.createOscillator();
+            let gain = audioCtx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(600, audioCtx.currentTime);
+            gain.gain.setValueAtTime(0.1, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.15);
+            osc.connect(gain);
+            gain.connect(masterGain); 
+            osc.start();
+            osc.stop(audioCtx.currentTime + 0.15);
+        }
+
+        function playMonsterAlertSound() {
+            if (!audioCtx || !masterGain) return;
+            let osc = audioCtx.createOscillator();
+            let gain = audioCtx.createGain();
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(80, audioCtx.currentTime);
+            osc.frequency.linearRampToValueAtTime(30, audioCtx.currentTime + 0.4);
+            gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.4);
+            osc.connect(gain);
+            gain.connect(masterGain);
+            osc.start();
+            osc.stop(audioCtx.currentTime + 0.4);
+        }
+
+        document.addEventListener('visibilitychange', () => {
+            if (!masterGain || !audioCtx) return;
+            if (document.hidden) {
+                masterGain.gain.setValueAtTime(masterGain.gain.value, audioCtx.currentTime);
+                masterGain.gain.linearRampToValueAtTime(0, audioCtx.currentTime + 0.1);
+                setTimeout(() => { if(document.hidden) audioCtx.suspend(); }, 100);
+            } else {
+                audioCtx.resume().then(() => {
+                    masterGain.gain.setValueAtTime(0, audioCtx.currentTime);
+                    masterGain.gain.linearRampToValueAtTime(1, audioCtx.currentTime + 0.2);
+                });
+            }
+        });
+
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+            maskCanvas.width = canvas.width;
+            maskCanvas.height = canvas.height;
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        function spawnItems() {
+            items = [];
+            let freeCells = [];
+            for(let r=0; r<mapHeight; r++) {
+                for(let c=0; c<mapWidth; c++) {
+                    if(map[r][c] === 0 && (r > 2 || c > 2)) { 
+                        freeCells.push({r, c});
+                    }
+                }
+            }
+            
+            freeCells.sort(() => Math.random() - 0.5);
+
+            for(let i=0; i<5; i++) {
+                if(freeCells.length > 0) {
+                    let cell = freeCells.pop();
+                    items.push({ type: 'key', x: cell.c * TILE_SIZE + TILE_SIZE/2, y: cell.r * TILE_SIZE + TILE_SIZE/2 });
+                }
+            }
+
+            for(let i=0; i<3; i++) {
+                if(freeCells.length > 0) {
+                    let cell = freeCells.pop();
+                    items.push({ type: 'battery', x: cell.c * TILE_SIZE + TILE_SIZE/2, y: cell.r * TILE_SIZE + TILE_SIZE/2 });
+                }
+            }
+        }
+
+        function runIntroSequence(onComplete) {
+            gameState = 'INTRO';
+            if(menuScreen) menuScreen.classList.add('hidden');
+            gameoverScreen.classList.add('hidden');
+            winScreen.classList.add('hidden');
+
+            const introDiv = document.createElement('div');
+            introDiv.id = 'intro-screen';
+            introDiv.style.position = 'fixed';
+            introDiv.style.top = '0';
+            introDiv.style.left = '0';
+            introDiv.style.width = '100vw';
+            introDiv.style.height = '100vh';
+            introDiv.style.backgroundColor = '#030305';
+            introDiv.style.color = '#b0b0bc';
+            introDiv.style.display = 'flex';
+            introDiv.style.flexDirection = 'column';
+            introDiv.style.justifyContent = 'center';
+            introDiv.style.alignItems = 'center';
+            introDiv.style.fontFamily = '"Courier New", Courier, monospace';
+            introDiv.style.padding = '30px';
+            introDiv.style.boxSizing = 'border-box';
+            introDiv.style.textAlign = 'center';
+            introDiv.style.zIndex = '9999';
+            
+            const textContainer = document.createElement('div');
+            textContainer.style.maxWidth = '600px';
+            textContainer.style.fontSize = '20px';
+            textContainer.style.lineHeight = '1.6';
+            textContainer.style.letterSpacing = '1px';
+            introDiv.appendChild(textContainer);
+            document.body.appendChild(introDiv);
+
+            try { initAudio(); } catch(e) { console.log(e); }
+
+            const fullText = "Я очнулся в темном коридоре закрытой лечебницы...\n\nФонарик садится.\n\nЧтобы открыть главный выход, надо найти 5 золотых ключей.\n\nОстерегаясь того, что бродит во тьме...";
+            let currentIdx = 0;
+            
+            playStartVoice();
+
+            const typingInterval = setInterval(() => {
+                if (currentIdx < fullText.length) {
+                    if (fullText[currentIdx] === '\n') {
+                        textContainer.innerHTML += '<br>';
+                    } else {
+                        textContainer.innerHTML += fullText[currentIdx];
+                    }
+                    currentIdx++;
+                }
+            }, 65); 
+
+            setTimeout(() => {
+                clearInterval(typingInterval);
+                introDiv.style.transition = 'opacity 1s ease';
+                introDiv.style.opacity = '0';
+                setTimeout(() => {
+                    introDiv.remove();
+                    onComplete();
+                }, 1000);
+            }, 13000);
+        }
+
+        function initGame() {
+            player.x = TILE_SIZE * 1.5;
+            player.y = TILE_SIZE * 1.5;
+            player.keys = 0;
+            player.battery = 100;
+            player.angle = 0;
+            player.isSneaking = false;
+            player.noiseRadius = 0;
+            player.speed = player.normalSpeed;
+            sneakBtn.style.backgroundColor = 'rgba(40, 40, 50, 0.7)';
+            sneakBtn.style.borderColor = '#555';
+            
+            keyboardDirs = { up: false, down: false, left: false, right: false };
+            
+            monster.x = TILE_SIZE * (mapWidth - 1.5);
+            monster.y = TILE_SIZE * (mapHeight - 1.5);
+            monster.targetX = monster.x;
+            monster.targetY = monster.y;
+            monster.state = 'PATROL';
+            monster.speed = monster.patrolSpeed;
+            monster.path = [];
+            monster.lastPathUpdate = 0;
+            
+            spawnItems();
+            updateHUD();
+            
+            gameState = 'PLAYING';
+            if(screamer) screamer.classList.add('hidden');
+            if(gameoverScreen) gameoverScreen.classList.add('hidden');
+            if(winScreen) winScreen.classList.add('hidden');
+            if(menuScreen) menuScreen.classList.add('hidden');
+            
+            if(hud) hud.classList.remove('hidden');
+            if(joystickZone) joystickZone.classList.remove('hidden');
+            sneakBtn.classList.remove('hidden');
+            lookZone.classList.remove('hidden');
+            
+            joystick.active = false;
+            joystick.id = -1;
+            lookJoystick.active = false;
+            lookJoystick.id = -1;
+        }
+
+        function updateHUD() {
+            if(!keysCountText || !batteryFill) return;
+            keysCountText.innerText = player.keys;
+            batteryFill.style.width = player.battery + '%';
+            if(player.battery < 25) {
+                batteryFill.style.backgroundColor = '#ff0000';
+                batteryFill.parentElement.style.borderColor = '#ff0000';
+            } else {
+                batteryFill.style.backgroundColor = '#00ff00';
+                batteryFill.parentElement.style.borderColor = '#00ff00';
+            }
+        }
+
+        setTimeout(() => {
+            splashScreen.style.opacity = '0';
+            setTimeout(() => {
+                splashScreen.remove();
+                runIntroSequence(() => {
+                    initGame();
+                });
+            }, 1000);
+        }, 3000);
+
+        // --- Управление: Поддержка WASD + ЦФЫВ ---
+        window.addEventListener('keydown', (e) => {
+            if (e.key === 'Shift') {
+                player.isSneaking = true;
+                player.speed = player.sneakSpeed;
+            }
+            const key = e.key.toLowerCase();
+            if (key === 'w' || key === 'ц' || e.key === 'ArrowUp') keyboardDirs.up = true;
+            if (key === 's' || key === 'ы' || e.key === 'ArrowDown') keyboardDirs.down = true;
+            if (key === 'a' || key === 'ф' || e.key === 'ArrowLeft') keyboardDirs.left = true;
+            if (key === 'd' || key === 'в' || e.key === 'ArrowRight') keyboardDirs.right = true;
+        });
+
+        window.addEventListener('keyup', (e) => {
+            if (e.key === 'Shift') {
+                player.isSneaking = false;
+                player.speed = player.normalSpeed;
+            }
+            const key = e.key.toLowerCase();
+            if (key === 'w' || key === 'ц' || e.key === 'ArrowUp') keyboardDirs.up = false;
+            if (key === 's' || key === 'ы' || e.key === 'ArrowDown') keyboardDirs.down = false;
+            if (key === 'a' || key === 'ф' || e.key === 'ArrowLeft') keyboardDirs.left = false;
+            if (key === 'd' || key === 'в' || e.key === 'ArrowRight') keyboardDirs.right = false;
+        });
+
+        sneakBtn.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            player.isSneaking = !player.isSneaking;
+            if (player.isSneaking) {
+                player.speed = player.sneakSpeed;
+                sneakBtn.style.backgroundColor = 'rgba(0, 170, 255, 0.6)';
+                sneakBtn.style.borderColor = '#00aaff';
+            } else {
+                player.speed = player.normalSpeed;
+                sneakBtn.style.backgroundColor = 'rgba(40, 40, 50, 0.7)';
+                sneakBtn.style.borderColor = '#555';
+            }
+        });
+
+        window.addEventListener('touchstart', (e) => {
+            if (gameState !== 'PLAYING') return;
+            
+            for (let i = 0; i < e.changedTouches.length; i++) {
+                const touch = e.changedTouches[i];
+                if (touch.target === sneakBtn) continue;
+
+                if (touch.target === lookZone || lookZone.contains(touch.target)) {
+                    if (!lookJoystick.active) {
+                        const rect = lookZone.getBoundingClientRect();
+                        lookJoystick.active = true;
+                        lookJoystick.id = touch.identifier;
+                        lookJoystick.startX = rect.left + rect.width / 2;
+                        lookJoystick.startY = rect.top + rect.height / 2;
+                    }
+                    continue;
+                }
+
+                if (touch.clientX < window.innerWidth / 2) {
+                    if (!joystick.active) {
+                        const rect = joystickZone.getBoundingClientRect();
+                        joystick.active = true;
+                        joystick.id = touch.identifier;
+                        joystick.startX = rect.left + rect.width / 2;
+                        joystick.startY = rect.top + rect.height / 2;
+                    }
+                } 
+            }
+        }, { passive: false });
+
+        window.addEventListener('touchmove', (e) => {
+            if (gameState !== 'PLAYING') return;
+            
+            for (let i = 0; i < e.touches.length; i++) {
+                const touch = e.touches[i];
+                
+                if (joystick.active && touch.identifier === joystick.id) {
+                    let deltaX = touch.clientX - joystick.startX;
+                    let deltaY = touch.clientY - joystick.startY;
+                    let distance = Math.sqrt(deltaX * deltaX + deltaY * deltaY);
+                    let maxRadius = 40; 
+
+                    if (distance > maxRadius) {
+                        deltaX = (deltaX / distance) * maxRadius;
+                        deltaY = (deltaY / distance) * maxRadius;
+                    }
+
+                    joystickStick.style.transform = `translate(${deltaX}px, ${deltaY}px)`;
+                    joystick.dirX = deltaX / maxRadius;
+                    joystick.dirY = deltaY / maxRadius;
+                }
+                
+                if (lookJoystick.active && touch.identifier === lookJoystick.id) {
+                    let deltaX = touch.clientX - lookJoystick.startX;
+                    let deltaY = touch.clientY - lookJoystick.startY;
+                    let distance = Math.sqrt(deltaX * deltaX + deltaY * deltaY);
+                    let maxRadius = 30; 
+
+                    if (distance > maxRadius) {
+                        deltaX = (deltaX / distance) * maxRadius;
+                        deltaY = (deltaY / distance) * maxRadius;
+                    }
+
+                    lookStick.style.transform = `translate(${deltaX}px, ${deltaY}px)`;
+                    if (distance > 5) { 
+                        player.angle = Math.atan2(deltaY, deltaX);
+                    }
+                }
+            }
+        }, { passive: false });
+
+        window.addEventListener('touchend', (e) => {
+            for (let i = 0; i < e.changedTouches.length; i++) {
+                const touch = e.changedTouches[i];
+                if (joystick.active && touch.identifier === joystick.id) {
+                    joystick.active = false;
+                    joystick.id = -1;
+                    joystick.dirX = 0;
+                    joystick.dirY = 0;
+                    joystickStick.style.transform = 'translate(0px, 0px)';
+                }
+                if (lookJoystick.active && touch.identifier === lookJoystick.id) {
+                    lookJoystick.active = false;
+                    lookJoystick.id = -1;
+                    lookStick.style.transform = 'translate(0px, 0px)';
+                }
+            }
+        });
+
+        window.addEventListener('touchcancel', (e) => {
+            for (let i = 0; i < e.changedTouches.length; i++) {
+                const touch = e.changedTouches[i];
+                if (touch.identifier === joystick.id) {
+                    joystick.active = false;
+                    joystick.id = -1;
+                    joystick.dirX = 0;
+                    joystick.dirY = 0;
+                    joystickStick.style.transform = 'translate(0px, 0px)';
+                }
+                if (touch.identifier === lookJoystick.id) {
+                    lookJoystick.active = false;
+                    lookJoystick.id = -1;
+                    lookStick.style.transform = 'translate(0px, 0px)';
+                }
+            }
+        });
+
+        window.addEventListener('mousemove', (e) => {
+            if(gameState !== 'PLAYING') return;
+            let worldX = e.clientX - canvas.width / 2;
+            let worldY = e.clientY - canvas.height / 2;
+            player.angle = Math.atan2(worldY, worldX);
+        });
+
+        function checkWallCollision(x, y, radius) {
+            let cellX = Math.floor(x / TILE_SIZE);
+            let cellY = Math.floor(y / TILE_SIZE);
+            if (cellX < 0 || cellX >= mapWidth || cellY < 0 || cellY >= mapHeight) return true;
+            
+            const checkPoints = [
+                {x: x - radius, y: y - radius},
+                {x: x + radius, y: y - radius},
+                {x: x - radius, y: y + radius},
+                {x: x + radius, y: y + radius}
+            ];
+
+            for(let p of checkPoints) {
+                let cX = Math.floor(p.x / TILE_SIZE);
+                let cY = Math.floor(p.y / TILE_SIZE);
+                if(cX >= 0 && cX < mapWidth && cY >= 0 && cY < mapHeight) {
+                    if (map[cY][cX] === 1) return true;
+                }
+            }
+            return false;
+        }
+
+        // --- АЛГОРИТМ ПОИСКА ПУТИ A* (Монстр больше не застревает в лабиринте) ---
+        function findPath(startGridX, startGridY, endGridX, endGridY) {
+            if (endGridX < 0 || endGridX >= mapWidth || endGridY < 0 || endGridY >= mapHeight || map[endGridY][endGridX] === 1) {
+                return [];
+            }
+            let openSet = [{ x: startGridX, y: startGridY, g: 0, h: Math.abs(startGridX - endGridX) + Math.abs(startGridY - endGridY), parent: null }];
+            let closedSet = new Set();
+
+            while (openSet.length > 0) {
+                openSet.sort((a, b) => (a.g + a.h) - (b.g + b.h));
+                let current = openSet.shift();
+                if (current.x === endGridX && current.y === endGridY) {
+                    let path = [];
+                    let curr = current;
+                    while (curr) {
+                        path.push({ x: curr.x * TILE_SIZE + TILE_SIZE / 2, y: curr.y * TILE_SIZE + TILE_SIZE / 2 });
+                        curr = curr.parent;
+                    }
+                    return path.reverse();
+                }
+                closedSet.add(`${current.x},${current.y}`);
+                let neighbors = [
+                    { x: current.x + 1, y: current.y }, { x: current.x - 1, y: current.y },
+                    { x: current.x, y: current.y + 1 }, { x: current.x, y: current.y - 1 }
+                ];
+                for (let n of neighbors) {
+                    if (n.x < 0 || n.x >= mapWidth || n.y < 0 || n.y >= mapHeight || map[n.y][n.x] === 1 || closedSet.has(`${n.x},${n.y}`)) continue;
+                    let gScore = current.g + 1;
+                    let existing = openSet.find(o => o.x === n.x && o.y === n.y);
+                    if (!existing) {
+                        openSet.push({ x: n.x, y: n.y, g: gScore, h: Math.abs(n.x - endGridX) + Math.abs(n.y - endGridY), parent: current });
+                    } else if (gScore < existing.g) {
+                        existing.g = gScore;
+                        existing.parent = current;
+                    }
+                }
+            }
+            return [];
+        }
+
+        function moveMonster() {
+            let distToPlayer = Math.sqrt((player.x - monster.x)**2 + (player.y - monster.y)**2);
+            let now = Date.now();
+
+            if (player.noiseRadius > 0 && distToPlayer < (monster.hearingRadius + player.noiseRadius) / 2) {
+                if (monster.state !== 'CHASE') {
+                    monster.state = 'CHASE';
+                    monster.speed = monster.chaseSpeed;
+                    playMonsterAlertSound(); 
+                }
+                monster.targetX = player.x;
+                monster.targetY = player.y;
+            }
+
+            if (monster.state === 'CHASE') {
+                if (now - monster.lastPathUpdate > 300) { 
+                    monster.lastPathUpdate = now;
+                    let mGridX = Math.floor(monster.x / TILE_SIZE);
+                    let mGridY = Math.floor(monster.y / TILE_SIZE);
+                    let pGridX = Math.floor(player.x / TILE_SIZE);
+                    let pGridY = Math.floor(player.y / TILE_SIZE);
+                    monster.path = findPath(mGridX, mGridY, pGridX, pGridY);
+                }
+            } else {
+                let distToTarget = Math.sqrt((monster.targetX - monster.x)**2 + (monster.targetY - monster.y)**2);
+                if (distToTarget < 15 || monster.path.length === 0) {
+                    let validTarget = false;
+                    let attempts = 0;
+                    while(!validTarget && attempts < 100) {
+                        attempts++;
+                        let r = Math.floor(Math.random() * mapHeight);
+                        let c = Math.floor(Math.random() * mapWidth);
+                        if(map[r][c] === 0) {
+                            monster.targetX = c * TILE_SIZE + TILE_SIZE/2;
+                            monster.targetY = r * TILE_SIZE + TILE_SIZE/2;
+                            let mGridX = Math.floor(monster.x / TILE_SIZE);
+                            let mGridY = Math.floor(monster.y / TILE_SIZE);
+                            monster.path = findPath(mGridX, mGridY, c, r);
+                            if (monster.path.length > 0) validTarget = true;
+                        }
+                    }
+                }
+            }
+
+            if (monster.path.length > 0) {
+                let nextNode = monster.path[0];
+                let distToNode = Math.sqrt((nextNode.x - monster.x)**2 + (nextNode.y - monster.y)**2);
+                if (distToNode < 10) {
+                    monster.path.shift();
+                    if (monster.path.length > 0) nextNode = monster.path[0];
+                }
+                
+                let angle = Math.atan2(nextNode.y - monster.y, nextNode.x - monster.x);
+                let vx = Math.cos(angle) * monster.speed;
+                let vy = Math.sin(angle) * monster.speed;
+                
+                if (!checkWallCollision(monster.x + vx, monster.y + vy, monster.radius)) {
+                    monster.x += vx;
+                    monster.y += vy;
+                } else {
+                    monster.path = []; 
+                }
+            }
+        }
+
+        function triggerGameOver() {
+            gameState = 'GAMEOVER';
+            if(hud) hud.classList.add('hidden');
+            if(joystickZone) joystickZone.classList.add('hidden');
+            sneakBtn.classList.add('hidden');
+            lookZone.classList.add('hidden');
+            if(panicOverlay) panicOverlay.style.opacity = 0;
+            
+            playScreamerSound(); 
+            if(screamer) screamer.classList.remove('hidden');
+            if(gameoverScreen) gameoverScreen.classList.remove('hidden');
+            
+            if (navigator.vibrate) {
+                navigator.vibrate([500, 200, 500]);
+            }
+
+            setTimeout(() => {
+                if(screamer) screamer.classList.add('hidden');
+            }, 1500);
+        }
+
+        function update() {
+            if (gameState !== 'PLAYING') return;
+
+            if (player.battery > 0) {
+                player.battery -= 0.014; 
+                if (player.battery < 0) player.battery = 0;
+                updateHUD();
+            }
+
+            let moveX = 0;
+            let moveY = 0;
+            let isMoving = false;
+
+            if (joystick.active) {
+                moveX = joystick.dirX;
+                moveY = joystick.dirY;
+                isMoving = true;
+            } else {
+                if (keyboardDirs.up) moveY = -1;
+                if (keyboardDirs.down) moveY = 1;
+                if (keyboardDirs.left) moveX = -1;
+                if (keyboardDirs.right) moveX = 1;
+                
+                if (moveX !== 0 || moveY !== 0) {
+                    isMoving = true;
+                    let length = Math.sqrt(moveX * moveX + moveY * moveY);
+                    moveX /= length;
+                    moveY /= length;
+                }
+            }
+
+            if (isMoving) {
+                let nextX = player.x + moveX * player.speed;
+                let nextY = player.y + moveY * player.speed;
+                
+                if (!checkWallCollision(nextX, player.y, player.radius)) player.x = nextX;
+                if (!checkWallCollision(player.x, nextY, player.radius)) player.y = nextY;
+                
+                if (!joystick.active && !lookJoystick.active) {
+                    player.angle = Math.atan2(moveY, moveX);
+                }
+
+                if (!player.isSneaking) {
+                    player.noiseRadius = monster.hearingRadius - 20; 
+                    player.noiseWave = (player.noiseWave + 2) % player.noiseRadius;
+                } else {
+                    player.noiseRadius = 0;
+                }
+            } else {
+                player.noiseRadius = 0;
+            }
+
+            for (let i = items.length - 1; i >= 0; i--) {
+                let dist = Math.sqrt((player.x - items[i].x)**2 + (player.y - items[i].y)**2);
+                if (dist < player.radius + 10) {
+                    playItemSound(); 
+                    if (items[i].type === 'key') {
+                        player.keys++;
+                    } else if (items[i].type === 'battery') {
+                        player.battery = Math.min(100, player.battery + 35);
+                    }
+                    items.splice(i, 1);
+                    updateHUD();
+                }
+            }
+
+            let currentCellX = Math.floor(player.x / TILE_SIZE);
+            let currentCellY = Math.floor(player.y / TILE_SIZE);
+            if(map[currentCellY] && map[currentCellY][currentCellX] === 'E') {
+                if(player.keys >= 5) {
+                    gameState = 'WIN';
+                    if(hud) hud.classList.add('hidden');
+                    if(joystickZone) joystickZone.classList.add('hidden');
+                    sneakBtn.classList.add('hidden');
+                    lookZone.classList.add('hidden');
+                    if(winScreen) winScreen.classList.remove('hidden');
+                    return;
+                }
+            }
+
+            moveMonster();
+
+            let distToMonster = Math.sqrt((player.x - monster.x)**2 + (player.y - monster.y)**2);
+            if (distToMonster < monster.radius + player.radius) {
+                triggerGameOver();
+                return;
+            }
+
+            if (distToMonster < 250) {
+                let panicFactor = (250 - distToMonster) / 250;
+                shakeAmount = panicFactor * 4; 
+                if(panicOverlay) panicOverlay.style.opacity = panicFactor;
+
+                let heartbeatInterval = 1000 - (panicFactor * 600); 
+                let now = Date.now();
+                if (now - lastHeartbeat > heartbeatInterval) {
+                    playHeartbeat(panicFactor);
+                    lastHeartbeat = now;
+                }
+            } else {
+                shakeAmount = 0;
+                if(panicOverlay) panicOverlay.style.opacity = 0;
+            }
+        }
+
+        function draw() {
+            if (gameState === 'INTRO' || gameState === 'MENU') {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                return;
+            }
+
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            ctx.save();
+            if (shakeAmount > 0) {
+                let dx = (Math.random() - 0.5) * shakeAmount;
+                let dy = (Math.random() - 0.5) * shakeAmount;
+                ctx.translate(dx, dy);
+            }
+
+            let camX = canvas.width / 2 - player.x;
+            let camY = canvas.height / 2 - player.y;
+            ctx.translate(camX, camY);
+
+            for (let r = 0; r < mapHeight; r++) {
+                for (let c = 0; c < mapWidth; c++) {
+                    if (map[r][c] === 1) {
+                        ctx.fillStyle = '#2d2d38'; 
+                        ctx.fillRect(c * TILE_SIZE, r * TILE_SIZE, TILE_SIZE, TILE_SIZE);
+                        ctx.strokeStyle = '#15151f';
+                        ctx.strokeRect(c * TILE_SIZE, r * TILE_SIZE, TILE_SIZE, TILE_SIZE);
+                    } else if (map[r][c] === 'E') {
+                        ctx.fillStyle = player.keys >= 5 ? '#007700' : '#770000'; 
+                        ctx.fillRect(c * TILE_SIZE, r * TILE_SIZE, TILE_SIZE, TILE_SIZE);
+                        ctx.fillStyle = '#fff';
+                        ctx.font = '12px Courier';
+                        ctx.fillText("ВЫХОД", c * TILE_SIZE + 5, r * TILE_SIZE + 30);
+                    }
+                }
+            }
+
+            items.forEach(item => {
+                if (item.type === 'key') {
+                    ctx.fillStyle = '#ffd700'; 
+                    ctx.beginPath();
+                    ctx.arc(item.x, item.y, 6, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.fillRect(item.x, item.y, 12, 3); 
+                } else if (item.type === 'battery') {
+                    ctx.fillStyle = '#00ff00'; 
+                    ctx.fillRect(item.x - 5, item.y - 8, 10, 16);
+                    ctx.fillStyle = '#fff';
+                    ctx.fillRect(item.x - 2, item.y - 11, 4, 3);
+                }
+            });
+
+            if (player.noiseRadius > 0) {
+                ctx.strokeStyle = 'rgba(255, 255, 255, ' + (1 - player.noiseWave / player.noiseRadius) * 0.2 + ')';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.arc(player.x, player.y, player.noiseWave, 0, Math.PI * 2);
+                ctx.stroke();
+            }
+
+            ctx.fillStyle = monster.state === 'CHASE' ? '#ff1111' : '#992222';
+            ctx.beginPath();
+            ctx.arc(monster.x, monster.y, monster.radius, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#fff'; 
+            ctx.beginPath();
+            ctx.arc(monster.x - 4, monster.y - 2, 2, 0, Math.PI*2);
+            ctx.arc(monster.x + 4, monster.y - 2, 2, 0, Math.PI*2);
+            ctx.fill();
+
+            ctx.fillStyle = player.isSneaking ? '#0077ff' : '#00aaff'; 
+            ctx.beginPath();
+            ctx.arc(player.x, player.y, player.radius, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore(); 
+
+            maskCtx.clearRect(0, 0, maskCanvas.width, maskCanvas.height);
+            maskCtx.fillStyle = "rgba(3, 3, 5, 0.95)"; 
+            maskCtx.fillRect(0, 0, maskCanvas.width, maskCanvas.height);
+
+            let screenPlayerX = canvas.width / 2;
+            let screenPlayerY = canvas.height / 2;
+
+            maskCtx.save();
+            maskCtx.globalCompositeOperation = "destination-out";
+            
+            let baseRadius = player.isSneaking ? 45 : 70;
+            let lightRadius = baseRadius + (player.battery * 1.7); 
+
+            let cutGradient = maskCtx.createRadialGradient(
+                screenPlayerX, screenPlayerY, 15, 
+                screenPlayerX, screenPlayerY, lightRadius
+            );
+            cutGradient.addColorStop(0, "rgba(0, 0, 0, 1.0)");
+            cutGradient.addColorStop(0.5, "rgba(0, 0, 0, 0.6)");
+            cutGradient.addColorStop(1, "rgba(0, 0, 0, 0.0)");
+
+            maskCtx.fillStyle = cutGradient;
+            maskCtx.beginPath();
+            maskCtx.moveTo(screenPlayerX, screenPlayerY);
+            maskCtx.arc(screenPlayerX, screenPlayerY, lightRadius, player.angle - 0.95, player.angle + 0.95);
+            maskCtx.lineTo(screenPlayerX, screenPlayerY);
+            maskCtx.closePath();
+            maskCtx.fill();
+            maskCtx.restore();
+
+            maskCtx.save();
+            maskCtx.globalCompositeOperation = "source-over";
+            let colorGradient = maskCtx.createRadialGradient(
+                screenPlayerX, screenPlayerY, 10, 
+                screenPlayerX, screenPlayerY, lightRadius
+            );
+            colorGradient.addColorStop(0, "rgba(255, 200, 70, 0.20)");
+            colorGradient.addColorStop(0.6, "rgba(230, 160, 40, 0.05)");
+            colorGradient.addColorStop(1, "rgba(0, 0, 0, 0.0)");
+
+            maskCtx.fillStyle = colorGradient;
+            maskCtx.beginPath();
+            maskCtx.moveTo(screenPlayerX, screenPlayerY);
+            maskCtx.arc(screenPlayerX, screenPlayerY, lightRadius, player.angle - 0.95, player.angle + 0.95);
+            maskCtx.lineTo(screenPlayerX, screenPlayerY);
+            maskCtx.closePath();
+            maskCtx.fill();
+            maskCtx.restore();
+
+            ctx.drawImage(maskCanvas, 0, 0);
+        }
+
+        function gameLoop() {
+            update();
+            draw();
+            requestAnimationFrame(gameLoop);
+        }
+
+        document.getElementById('restart-btn').addEventListener('click', () => {
+            initGame();
+        });
+
+        document.getElementById('win-restart-btn').addEventListener('click', () => {
+            initGame();
+        });
+
+        requestAnimationFrame(gameLoop);
+</script>
+</body>
+</html>
